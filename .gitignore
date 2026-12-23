@@ -1,0 +1,9 @@
+/marmot
+/dist/
+/spec/tools/
+/spec/states/
+/spec/*_TTrace_*
+/ios/build/
+/ios/Config/Local.xcconfig
+xcuserdata/
+/vendor/

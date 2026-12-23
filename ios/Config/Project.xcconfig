@@ -1,0 +1,16 @@
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos
+ARCHS = arm64
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+TARGETED_DEVICE_FAMILY = 1,2
+SWIFT_VERSION = 5.0
+GENERATE_INFOPLIST_FILE = YES
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+CODE_SIGN_STYLE = Automatic
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+ALWAYS_SEARCH_USER_PATHS = NO
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown
+BUNDLE_PREFIX = com.example
+APP_GROUP = group.$(BUNDLE_PREFIX).marmot
+#include? "Local.xcconfig"
