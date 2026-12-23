@@ -348,6 +348,22 @@ func TestPeersFollowAFrugalDeviceToANewNetworkWithinSeconds(t *testing.T) {
 	w.pingBoth(phone, c)
 }
 
+func TestADeviceThatWentAwayIsNotShownAsRelayed(t *testing.T) {
+	w := newWorld(t)
+	a := w.join("a", w.public("203.0.113.1"))
+	b := w.join("b", w.public("203.0.113.2"), at(a, hub))
+	gone := w.join("gone", w.public("203.0.113.3"), at(a, hub))
+	w.awaitBoth(a, gone, PathDirect)
+	w.awaitBoth(b, gone, PathDirect)
+	gone.Close()
+	w.awaitPath(a, gone, PathNone)
+	w.awaitPath(b, gone, PathNone)
+	time.Sleep(DefaultTiming().Faster(20).Trust * 2)
+	if path := a.peer(gone).Path; path != PathNone {
+		t.Fatalf("a shows the absent device as %q", path)
+	}
+}
+
 func TestPortForwardedHomeDeviceRelays(t *testing.T) {
 	w := newWorld(t)
 	home := w.net.NAT("203.0.113.30", netsim.PortRestricted)
