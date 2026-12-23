@@ -14,19 +14,32 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             do {
                 try self.bringUp()
                 SharedStore.record(failure: nil)
+                SharedStore.note("tunnel started")
                 completionHandler(nil)
             } catch {
                 SharedStore.record(failure: error.localizedDescription)
+                SharedStore.note("tunnel failed to start: " + error.localizedDescription)
                 completionHandler(error)
             }
         }
     }
 
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
+        SharedStore.note("tunnel stopped by the system, reason \(reason.rawValue)")
         paths?.cancel()
         paths = nil
         marmotStop()
         completionHandler()
+    }
+
+    override func sleep(completionHandler: @escaping () -> Void) {
+        SharedStore.note("device going to sleep")
+        completionHandler()
+    }
+
+    override func wake() {
+        SharedStore.note("device woke")
+        pathQueue.async { marmotNetworkChanged() }
     }
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
@@ -100,7 +113,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             return
         }
         pendingReprobe?.cancel()
-        let reprobe = DispatchWorkItem { marmotNetworkChanged() }
+        let reprobe = DispatchWorkItem {
+            SharedStore.note("network changed: " + current)
+            marmotNetworkChanged()
+        }
         pendingReprobe = reprobe
         pathQueue.asyncAfter(deadline: .now() + 1, execute: reprobe)
     }

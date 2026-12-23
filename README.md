@@ -25,6 +25,7 @@ Then, from any of them:
 marmot status                 # every device, and whether it is reached directly or through a relay
 ssh laptop.marmot             # every device is <name>.marmot and <key>.marmot
 marmot dial <key> 22          # dial a device by its key; usable as an ssh ProxyCommand
+marmot speedtest laptop       # throughput to a device through the tunnel, both directions
 marmot addr <name|key>        # the address behind a name or key
 sudo marmot revoke laptop     # remove a lost device for good (admin device only)
 ```
@@ -52,6 +53,20 @@ Each device answers DNS for `.marmot` itself, inside the tunnel, at a fixed serv
 - **iOS:** would be the VPN profile's DNS settings with `marmot` as a match domain (no app exists yet).
 
 Only suffixed names are published, so a device called `nas` cannot shadow another host called `nas`. `--no-names` turns this off.
+
+## Updates
+
+Release builds know one GitHub repository and one release public key. `sudo marmot update` fetches the latest release's manifest, checks its signature against that key, downloads the build for this OS and architecture, checks it against the signed hash, confirms it runs, then swaps the binary and restarts the service. The previous binary is kept beside it as `marmot.previous`.
+
+- `marmot update --check` only reports.
+- `sudo marmot autoupdate on` installs an hourly systemd timer that runs the update; `off` removes it. It is off unless you turn it on.
+- A release is only accepted if its version is higher than the running one, so an old release cannot be replayed as a downgrade.
+- The signature is made with a key that never goes to GitHub, so someone who takes over the repository can publish files but cannot make devices install them.
+- Builds made with plain `go build` have no release source and refuse to update.
+
+To cut a release: `hack/release.sh` builds every platform from a clean tree, stamps the version (UTC timestamp) and signs the manifest, then prints the `gh release create` command. It needs `release.repo` (`owner/name`), `release.pub`, and the private key at `~/.config/marmot/release.key` (`go run ./hack/release keygen <file>` makes one and prints the public half).
+
+The iOS app is not covered: it is updated by reinstalling it.
 
 ## How devices find each other
 

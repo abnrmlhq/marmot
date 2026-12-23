@@ -34,6 +34,7 @@ On an admin device run `sudo marmot invite <name>`, paste the invite into the ap
 - **Network changes.** When the phone's underlying network changes (Wi-Fi to cellular and back) the extension reopens its socket, forgets what it learned about its public address and re-probes every device at once. A device that hears from the phone at a new address re-checks the old one straight away and drops it within about two seconds if it is dead.
 - **Identity.** The device's keys are in the keychain, readable only on this device after first unlock, and never in a backup. The shared container is excluded from backup and holds public data only, except on an admin phone, where it also holds the tokens of invites that have not been redeemed or expired yet. Deleting the app or leaving the network discards the identity.
 - **Admin.** A phone joined with an admin invite can create invites and remove devices from the app. A device redeems an invite by reaching the phone directly, so do that on the same Wi-Fi.
+- **Staying up.** Once joined and connected, the VPN is marked connect-on-demand, so iOS restarts the tunnel whenever it stops it (after sleep, for instance). Turning the toggle off clears that first. The app has a log screen showing the tunnel's own log, including why iOS stopped it.
 - **Memory.** The Go heap is capped at a 24 MB target, and the app shows the tunnel's memory use and what iOS still allows it.
 
 ## Limits

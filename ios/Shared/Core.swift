@@ -5,6 +5,7 @@ struct PeerReport: Codable, Identifiable {
     let name: String
     let addr6: String
     let addr4: String
+    let frugal: Bool?
     let path: String
     let via: String?
     let rttMicros: Int64
@@ -97,6 +98,28 @@ enum SharedStore {
     static var pendingInvite: URL { directory.appendingPathComponent("pending-invite") }
     static var lastFailure: URL { directory.appendingPathComponent("last-failure") }
     static var membership: URL { directory.appendingPathComponent("membership") }
+    static var log: URL { directory.appendingPathComponent("marmot.log") }
+
+    static func note(_ event: String) {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        guard let line = (stamp + " " + event + "\n").data(using: .utf8) else {
+            return
+        }
+        if let handle = try? FileHandle(forWritingTo: log) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: line)
+        } else {
+            try? line.write(to: log)
+        }
+    }
+
+    static func recentLog(lines: Int) -> String {
+        guard let text = try? String(contentsOf: log, encoding: .utf8) else {
+            return ""
+        }
+        return text.split(separator: "\n", omittingEmptySubsequences: true).suffix(lines).joined(separator: "\n")
+    }
 
     static var joined: Bool { FileManager.default.fileExists(atPath: membership.path) }
 

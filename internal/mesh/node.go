@@ -145,6 +145,7 @@ func (n *Node) status(transfers map[wire.Key]transfer) Status {
 			Addr6:         e.cfg.Network.Addr6(p.key),
 			Addr4:         e.cfg.Network.Addr4(p.key),
 			Owns4:         p.owns4,
+			Frugal:        p.rec.Frugal(),
 			Path:          PathNone,
 			Endpoints:     append([]netip.AddrPort{}, p.rec.Endpoints...),
 			RxBytes:       transfers[p.key].rx,
