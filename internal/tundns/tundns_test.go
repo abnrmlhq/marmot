@@ -14,14 +14,14 @@ var (
 	prefix  = netip.MustParsePrefix("fd12:3456:789a:bcde::/64")
 	service = ServiceAddr(prefix)
 	client  = netip.MustParseAddr("fd12:3456:789a:bcde:8000::7")
-	onyx    = Answer{Addr6: netip.MustParseAddr("fd12:3456:789a:bcde:9000::1"), Addr4: netip.MustParseAddr("10.9.0.5")}
+	laptop  = Answer{Addr6: netip.MustParseAddr("fd12:3456:789a:bcde:9000::1"), Addr4: netip.MustParseAddr("10.9.0.5")}
 	noIPv4  = Answer{Addr6: netip.MustParseAddr("fd12:3456:789a:bcde:9000::2")}
 )
 
 func lookup(label string) (Answer, bool) {
 	switch label {
-	case "onyx":
-		return onyx, true
+	case "laptop":
+		return laptop, true
 	case "clash":
 		return noIPv4, true
 	}
@@ -58,12 +58,12 @@ func resolve(t *testing.T, name string, kind dnsmessage.Type) dnsmessage.Message
 }
 
 func TestNamesResolveToBothAddressFamilies(t *testing.T) {
-	v6 := resolve(t, "onyx.marmot.", dnsmessage.TypeAAAA)
-	if len(v6.Answers) != 1 || netip.AddrFrom16(v6.Answers[0].Body.(*dnsmessage.AAAAResource).AAAA) != onyx.Addr6 {
+	v6 := resolve(t, "laptop.marmot.", dnsmessage.TypeAAAA)
+	if len(v6.Answers) != 1 || netip.AddrFrom16(v6.Answers[0].Body.(*dnsmessage.AAAAResource).AAAA) != laptop.Addr6 {
 		t.Fatalf("AAAA answers %+v", v6.Answers)
 	}
-	v4 := resolve(t, "ONYX.Marmot.", dnsmessage.TypeA)
-	if len(v4.Answers) != 1 || netip.AddrFrom4(v4.Answers[0].Body.(*dnsmessage.AResource).A) != onyx.Addr4 {
+	v4 := resolve(t, "LAPTOP.Marmot.", dnsmessage.TypeA)
+	if len(v4.Answers) != 1 || netip.AddrFrom4(v4.Answers[0].Body.(*dnsmessage.AResource).A) != laptop.Addr4 {
 		t.Fatalf("A answers %+v", v4.Answers)
 	}
 }
@@ -79,7 +79,7 @@ func TestUnknownAndForeignNames(t *testing.T) {
 	if rcode := resolve(t, "nobody.marmot.", dnsmessage.TypeAAAA).RCode; rcode != dnsmessage.RCodeNameError {
 		t.Fatalf("unknown device answered %v", rcode)
 	}
-	if rcode := resolve(t, "a.onyx.marmot.", dnsmessage.TypeAAAA).RCode; rcode != dnsmessage.RCodeNameError {
+	if rcode := resolve(t, "a.laptop.marmot.", dnsmessage.TypeAAAA).RCode; rcode != dnsmessage.RCodeNameError {
 		t.Fatalf("nested name answered %v", rcode)
 	}
 	if rcode := resolve(t, "example.com.", dnsmessage.TypeAAAA).RCode; rcode != dnsmessage.RCodeRefused {
@@ -101,9 +101,9 @@ func TestQueriesToTheServiceAddressAreAnsweredInsideTheTunnel(t *testing.T) {
 	wrapped := Wrap(channel.TUN(), service, lookup)
 	defer wrapped.Close()
 
-	elsewhere := packetTo(onyx.Addr6, 53, []byte("not for us"))
+	elsewhere := packetTo(laptop.Addr6, 53, []byte("not for us"))
 	go func() {
-		channel.Outbound <- packetTo(service, 53, query(t, "onyx.marmot.", dnsmessage.TypeAAAA))
+		channel.Outbound <- packetTo(service, 53, query(t, "laptop.marmot.", dnsmessage.TypeAAAA))
 		channel.Outbound <- packetTo(service, 9999, []byte("wrong port"))
 		channel.Outbound <- elsewhere
 	}()
