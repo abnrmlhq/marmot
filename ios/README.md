@@ -39,5 +39,5 @@ On an admin device run `sudo marmot invite <name>`, paste the invite into the ap
 
 ## Limits
 
-- Not yet run on a device: all of the above is compiled and, where it lives in the Go core, tested on Linux, but untested on iOS.
+- Run on one iPhone so far. Seen working there: joining by invite, direct paths on Wi-Fi and mobile data, staying connected while idle, the memory display, the speed test, and reconnecting through the public directory after leaving Wi-Fi. Not yet tried on a device: restarting on demand after iOS stops the tunnel, `.marmot` names from apps on the phone, inviting and removing devices from the phone, and a move from mobile data back to Wi-Fi.
 - Desktop devices need this version too, or they keep pinging the phone at the desktop rate and may try to relay through it.
