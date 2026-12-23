@@ -1,6 +1,7 @@
 package speedtest
 
 import (
+	"encoding/binary"
 	"errors"
 	"io"
 	"net"
@@ -16,7 +17,11 @@ const (
 	MaxSeconds  = 15
 	maxSessions = 8
 	chunk       = 256 << 10
+	sendChunk   = 32 << 10
+	lingering   = 3 * time.Second
 )
+
+var errNoCount = errors.New("the other device did not say how much arrived: update marmot on it")
 
 type Result struct {
 	SendMbit    float64
@@ -54,6 +59,15 @@ func serveOne(conn net.Conn) {
 	conn.SetDeadline(time.Now().Add(time.Duration(seconds+2) * time.Second))
 	switch header[0] {
 	case Send:
+		conn.SetReadDeadline(time.Now().Add(time.Duration(seconds) * time.Second))
+		received, _ := io.Copy(io.Discard, conn)
+		conn.SetDeadline(time.Now().Add(lingering))
+		if _, err := conn.Write(binary.BigEndian.AppendUint64(nil, uint64(received))); err != nil {
+			return
+		}
+		if tcp, ok := conn.(*net.TCPConn); ok {
+			tcp.CloseWrite()
+		}
 		io.Copy(io.Discard, conn)
 	case Receive:
 		conn.SetWriteDeadline(time.Now().Add(time.Duration(seconds) * time.Second))
@@ -96,9 +110,11 @@ func measure(dial func() (net.Conn, error), direction byte, seconds int, streams
 		conns = append(conns, conn)
 	}
 	var moved atomic.Int64
+	var uncounted atomic.Bool
 	var running sync.WaitGroup
 	started := time.Now()
-	deadline := started.Add(time.Duration(seconds) * time.Second)
+	length := time.Duration(seconds) * time.Second
+	deadline := started.Add(length)
 	for _, conn := range conns {
 		running.Add(1)
 		go func() {
@@ -107,25 +123,41 @@ func measure(dial func() (net.Conn, error), direction byte, seconds int, streams
 			if _, err := conn.Write([]byte{direction, byte(seconds)}); err != nil {
 				return
 			}
-			buf := make([]byte, chunk)
-			for {
-				var n int
-				var err error
-				if direction == Send {
-					n, err = conn.Write(buf)
-				} else {
-					n, err = conn.Read(buf)
-				}
-				moved.Add(int64(n))
-				if err != nil {
-					return
+			if direction == Receive {
+				buf := make([]byte, chunk)
+				for {
+					n, err := conn.Read(buf)
+					moved.Add(int64(n))
+					if err != nil {
+						return
+					}
 				}
 			}
+			buf := make([]byte, sendChunk)
+			for {
+				if _, err := conn.Write(buf); err != nil {
+					break
+				}
+			}
+			conn.SetReadDeadline(time.Now().Add(lingering))
+			count := make([]byte, 8)
+			if _, err := io.ReadFull(conn, count); err != nil {
+				uncounted.Store(true)
+				return
+			}
+			moved.Add(int64(binary.BigEndian.Uint64(count)))
 		}()
 	}
 	running.Wait()
+	if uncounted.Load() {
+		return 0, errNoCount
+	}
 	if moved.Load() == 0 {
 		return 0, errors.New("no data moved: the other device did not take part")
 	}
-	return float64(moved.Load()) * 8 / time.Since(started).Seconds() / 1e6, nil
+	elapsed := time.Since(started)
+	if direction == Send {
+		elapsed = length
+	}
+	return float64(moved.Load()) * 8 / elapsed.Seconds() / 1e6, nil
 }
