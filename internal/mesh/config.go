@@ -100,6 +100,7 @@ type PeerStatus struct {
 	Addr6         netip.Addr       `json:"addr6"`
 	Addr4         netip.Addr       `json:"addr4"`
 	Owns4         bool             `json:"owns4"`
+	Frugal        bool             `json:"frugal"`
 	Path          string           `json:"path"`
 	Addr          netip.AddrPort   `json:"addr"`
 	Via           string           `json:"via,omitempty"`

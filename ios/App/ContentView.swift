@@ -77,6 +77,9 @@ struct ContentView: View {
 
     private var leaveSection: some View {
         Section {
+            NavigationLink("Tunnel log") {
+                LogView()
+            }
             Button("Leave this network", role: .destructive) {
                 confirmingLeave = true
             }
@@ -88,6 +91,32 @@ struct ContentView: View {
                 Button("Leave", role: .destructive) {
                     Task { await tunnel.leave() }
                 }
+            }
+        }
+    }
+}
+
+struct LogView: View {
+    @State private var text = ""
+
+    var body: some View {
+        ScrollView {
+            Text(text.isEmpty ? "Nothing logged yet." : text)
+                .font(.system(.caption2, design: .monospaced))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+        }
+        .defaultScrollAnchor(.bottom)
+        .navigationTitle("Tunnel log")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ShareLink(item: text)
+        }
+        .task {
+            while !Task.isCancelled {
+                text = SharedStore.recentLog(lines: 300)
+                try? await Task.sleep(for: .seconds(2))
             }
         }
     }
@@ -120,6 +149,8 @@ struct PeersSection: View {
     let domain: String
     let admin: Bool
     @State private var removing: PeerReport?
+    @State private var testing: String?
+    @State private var speeds: [String: String] = [:]
 
     var body: some View {
         Section("Devices") {
@@ -131,6 +162,17 @@ struct PeersSection: View {
                     Text(peer.name + "." + domain)
                     Text(peer.route).font(.footnote).foregroundStyle(.secondary)
                     Text(peer.addr4).font(.system(.footnote, design: .monospaced)).foregroundStyle(.secondary)
+                    if let speed = speeds[peer.key] {
+                        Text(speed).font(.footnote)
+                    }
+                    if peer.frugal != true, peer.path != "none" {
+                        Button(testing == peer.key ? "Testing…" : "Speed test") {
+                            measure(peer)
+                        }
+                        .font(.footnote)
+                        .buttonStyle(.borderless)
+                        .disabled(testing != nil)
+                    }
                 }
                 .textSelection(.enabled)
                 .swipeActions {
@@ -153,6 +195,21 @@ struct PeersSection: View {
                 }
                 removing = nil
             }
+        }
+    }
+}
+
+extension PeersSection {
+    func measure(_ peer: PeerReport) {
+        testing = peer.key
+        speeds[peer.key] = nil
+        Task {
+            do {
+                speeds[peer.key] = try await SpeedTest.run(address: peer.addr6, seconds: 5).summary
+            } catch {
+                speeds[peer.key] = error.localizedDescription
+            }
+            testing = nil
         }
     }
 }

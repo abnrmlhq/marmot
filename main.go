@@ -9,11 +9,13 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
 
 	"marmot/internal/mesh"
+	"marmot/internal/speedtest"
 	"marmot/internal/wire"
 )
 
@@ -28,6 +30,10 @@ const usage = `marmot: a private WireGuard mesh for your own devices
   marmot status [-l] [--json]    show devices and how each is reached
   marmot addr <name|key>         print the address of a device
   marmot dial <name|key> <port>  connect stdin/stdout to a TCP port on a device
+  marmot speedtest <name|key>    measure throughput to a device through the tunnel
+  marmot version                 print this build's version number
+  marmot update [--check]        install the latest signed release (root)
+  marmot autoupdate on|off       let this device install signed releases by itself (root)
   marmot uninstall               remove the service and binary (root)
 
 flags for init and join:
@@ -37,6 +43,10 @@ flags for init and join:
   --no-names             do not publish <device>.marmot names on this device
   --name NAME            this device's name (init only; default: hostname)
   --subnet CIDR          IPv4 range for the network (init only; default a random 10.x.0.0/16)
+
+flags for speedtest:
+  --seconds N            how long each direction runs (default 5, at most 15)
+  --streams N            parallel connections (default 1, at most 8)
 
 flags for invite:
   --expires DURATION     how long the invite stays valid (default 24h)
@@ -72,7 +82,10 @@ type options struct {
 	subnet    string
 	expires   time.Duration
 	admin     bool
+	seconds   int
+	streams   int
 	long      bool
+	check     bool
 	json      bool
 	rest      []string
 }
@@ -100,6 +113,9 @@ func parse(command string, args []string) (options, error) {
 	fs.DurationVar(&o.expires, "expires", 24*time.Hour, "")
 	fs.BoolVar(&o.admin, "admin", false, "")
 	fs.BoolVar(&o.long, "l", false, "")
+	fs.BoolVar(&o.check, "check", false, "")
+	fs.IntVar(&o.seconds, "seconds", 5, "")
+	fs.IntVar(&o.streams, "streams", 1, "")
 	fs.BoolVar(&o.json, "json", false, "")
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	if err := fs.Parse(args); err != nil {
@@ -156,6 +172,21 @@ func dispatch(command string, args []string) error {
 			return errors.New("usage: marmot dial <name|key> <port>")
 		}
 		return dial(p, o.rest[0], o.rest[1])
+	case "speedtest":
+		if len(o.rest) != 1 {
+			return errors.New("usage: marmot speedtest <name|key>")
+		}
+		return speedTest(p, o.rest[0], o.seconds, o.streams)
+	case "version":
+		fmt.Println(buildVersion)
+		return nil
+	case "update":
+		return selfUpdate(o.check)
+	case "autoupdate":
+		if len(o.rest) != 1 {
+			return errors.New("usage: marmot autoupdate on|off")
+		}
+		return autoUpdate(o.rest[0])
 	case "install":
 		return install()
 	case "uninstall":
@@ -492,6 +523,23 @@ func resolve(p paths, query string) (device, error) {
 		return device{}, err
 	}
 	return *answer.Device, nil
+}
+
+func speedTest(p paths, query string, seconds int, streams int) error {
+	d, err := resolve(p, query)
+	if err != nil {
+		return err
+	}
+	if d.Frugal {
+		return fmt.Errorf("%s is a phone and does not serve speed tests: run the test from its app instead", d.Name)
+	}
+	target := net.JoinHostPort(d.Addr6, strconv.Itoa(speedtest.Port))
+	result, err := speedtest.Run(func() (net.Conn, error) { return net.DialTimeout("tcp", target, 10*time.Second) }, seconds, streams)
+	if err != nil {
+		return fmt.Errorf("speed test with %s: %w", d.Name, err)
+	}
+	fmt.Printf("%s  send %.0f Mbit/s  receive %.0f Mbit/s\n", d.Name, result.SendMbit, result.ReceiveMbit)
+	return nil
 }
 
 func dial(p paths, query string, port string) error {

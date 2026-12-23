@@ -22,6 +22,9 @@ final class TunnelController: ObservableObject {
         }
         joined = SharedStore.joined
         connection = manager?.connection.status ?? .invalid
+        if connection == .connected, joined {
+            await staysConnected(true)
+        }
         if connection == .connected, let answer = await ask(AppRequest(action: .status)) {
             device = answer.report
             headroom = answer.headroom
@@ -48,6 +51,7 @@ final class TunnelController: ObservableObject {
             if wanted {
                 try await connect()
             } else {
+                await staysConnected(false)
                 manager?.connection.stopVPNTunnel()
             }
         } catch {
@@ -69,12 +73,27 @@ final class TunnelController: ObservableObject {
     }
 
     func leave() async {
+        await staysConnected(false)
         manager?.connection.stopVPNTunnel()
         SharedStore.forgetNetwork()
         device = nil
         failure = nil
         issuedInvite = nil
         await refresh()
+    }
+
+    private func staysConnected(_ wanted: Bool) async {
+        guard let manager, manager.isOnDemandEnabled != wanted else {
+            return
+        }
+        manager.onDemandRules = [NEOnDemandRuleConnect()]
+        manager.isOnDemandEnabled = wanted
+        do {
+            try await manager.saveToPreferences()
+            try await manager.loadFromPreferences()
+        } catch {
+            failure = error.localizedDescription
+        }
     }
 
     private func connect() async throws {
@@ -92,6 +111,8 @@ final class TunnelController: ObservableObject {
         manager.protocolConfiguration = tunnel
         manager.localizedDescription = "Marmot"
         manager.isEnabled = true
+        manager.onDemandRules = [NEOnDemandRuleConnect()]
+        manager.isOnDemandEnabled = SharedStore.joined
         try await manager.saveToPreferences()
         try await manager.loadFromPreferences()
         self.manager = manager

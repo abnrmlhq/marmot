@@ -18,10 +18,11 @@ const (
 )
 
 type device struct {
-	Key   wire.Key
-	Name  string
-	Addr6 string
-	Addr4 string
+	Key    wire.Key
+	Name   string
+	Addr6  string
+	Addr4  string
+	Frugal bool
 }
 
 func devices(s mesh.Status) []device {
@@ -30,7 +31,7 @@ func devices(s mesh.Status) []device {
 		all[0].Addr4 = s.Addr4.String()
 	}
 	for _, p := range s.Peers {
-		d := device{Key: p.Key, Name: p.Name, Addr6: p.Addr6.String()}
+		d := device{Key: p.Key, Name: p.Name, Addr6: p.Addr6.String(), Frugal: p.Frugal}
 		if p.Owns4 {
 			d.Addr4 = p.Addr4.String()
 		}

@@ -19,6 +19,7 @@ import (
 	"golang.zx2c4.com/wireguard/tun"
 
 	"marmot/internal/mesh"
+	"marmot/internal/speedtest"
 	"marmot/internal/tundns"
 	"marmot/internal/wire"
 )
@@ -118,6 +119,14 @@ func up(p paths) error {
 	os.Chmod(p.socket(), 0o666)
 	go serveControl(listener, node, p)
 
+	speed, err := listenOnTunnel(addr6.Addr(), speedtest.Port)
+	if err != nil {
+		log.Printf("speed test service unavailable: %v", err)
+	} else {
+		defer speed.Close()
+		go speedtest.Serve(speed)
+	}
+
 	namesInHostsFile := false
 	if st.Hosts {
 		if err := registerNames(ifname, service, tundns.Domain); err != nil {
@@ -162,6 +171,18 @@ func up(p paths) error {
 			return errors.New("tunnel device closed")
 		}
 	}
+}
+
+func listenOnTunnel(addr netip.Addr, port uint16) (net.Listener, error) {
+	var listener net.Listener
+	var err error
+	for attempt := 0; attempt < 20; attempt++ {
+		if listener, err = net.Listen("tcp6", netip.AddrPortFrom(addr, port).String()); err == nil {
+			return listener, nil
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return nil, err
 }
 
 func rosterLookup(running *atomic.Pointer[mesh.Node]) tundns.Lookup {
