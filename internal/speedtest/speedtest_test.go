@@ -1,6 +1,9 @@
 package speedtest
 
 import (
+	"encoding/binary"
+	"errors"
+	"io"
 	"net"
 	"testing"
 	"time"
@@ -24,6 +27,49 @@ func TestBothDirectionsAreMeasured(t *testing.T) {
 	}
 	if result.SendMbit < 10 || result.ReceiveMbit < 10 {
 		t.Fatalf("loopback measured %.1f up, %.1f down", result.SendMbit, result.ReceiveMbit)
+	}
+}
+
+func TestServerReportsHowMuchOfAnUploadArrived(t *testing.T) {
+	conn, err := served(t)()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.Write([]byte{Send, 1})
+	conn.Write(make([]byte, 123456))
+	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	count := make([]byte, 8)
+	if _, err := io.ReadFull(conn, count); err != nil {
+		t.Fatal(err)
+	}
+	if got := binary.BigEndian.Uint64(count); got != 123456 {
+		t.Fatalf("server counted %d bytes of 123456", got)
+	}
+}
+
+func TestUploadToADeviceThatReportsNothingIsNotGivenANumber(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				conn.SetDeadline(time.Now().Add(2 * time.Second))
+				io.Copy(io.Discard, conn)
+			}()
+		}
+	}()
+	_, err = Run(func() (net.Conn, error) { return net.Dial("tcp", listener.Addr().String()) }, 1, 1)
+	if !errors.Is(err, errNoCount) {
+		t.Fatalf("got %v", err)
 	}
 }
 

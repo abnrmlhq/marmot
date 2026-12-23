@@ -15,6 +15,7 @@ enum SpeedTest {
     private static let send: UInt8 = 0x55
     private static let receive: UInt8 = 0x44
     private static let chunk = 256 << 10
+    private static let sendChunk = 32 << 10
 
     static func run(address: String, seconds: Int) async throws -> SpeedResult {
         let sent = try await measure(address: address, direction: send, seconds: seconds)
@@ -27,25 +28,50 @@ enum SpeedTest {
         defer { link.cancel() }
         try await ready(link)
         try await write(Data([direction, UInt8(seconds)]), to: link)
+        if direction == send {
+            return try await upload(over: link, seconds: seconds)
+        }
         let started = Date()
         let deadline = started.addingTimeInterval(TimeInterval(seconds))
-        let payload = Data(count: chunk)
         var moved = 0
         while Date() < deadline {
-            if direction == send {
-                try await write(payload, to: link)
-                moved += payload.count
-            } else {
-                guard let count = try await read(from: link) else {
-                    break
-                }
-                moved += count
+            guard let count = try? await read(from: link), count > 0 else {
+                break
             }
+            moved += count
         }
         guard moved > 0 else {
             throw CoreFailure(message: "No data moved: the other device did not take part.")
         }
         return Double(moved) * 8 / Date().timeIntervalSince(started) / 1_000_000
+    }
+
+    private static func upload(over link: NWConnection, seconds: Int) async throws -> Double {
+        let payload = Data(count: sendChunk)
+        let writer = Task {
+            while !Task.isCancelled {
+                do {
+                    try await write(payload, to: link)
+                } catch {
+                    return
+                }
+            }
+        }
+        defer { writer.cancel() }
+        let arrived = try await arrivedCount(from: link)
+        return Double(arrived) * 8 / Double(seconds) / 1_000_000
+    }
+
+    private static func arrivedCount(from link: NWConnection) async throws -> UInt64 {
+        try await withCheckedThrowingContinuation { (waiting: CheckedContinuation<UInt64, Error>) in
+            link.receive(minimumIncompleteLength: 8, maximumLength: 8) { data, _, _, _ in
+                guard let data, data.count == 8 else {
+                    waiting.resume(throwing: CoreFailure(message: "The other device did not say how much arrived. Update marmot on it."))
+                    return
+                }
+                waiting.resume(returning: data.reduce(UInt64(0)) { $0 << 8 | UInt64($1) })
+            }
+        }
     }
 
     private static func ready(_ link: NWConnection) async throws {

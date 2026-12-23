@@ -115,7 +115,7 @@ struct LogView: View {
         }
         .task {
             while !Task.isCancelled {
-                text = SharedStore.recentLog(lines: 300)
+                text = await Task.detached(priority: .utility) { SharedStore.recentLog(lines: 300) }.value
                 try? await Task.sleep(for: .seconds(2))
             }
         }
