@@ -20,18 +20,19 @@ const (
 var defaultSTUN = []string{"stun.cloudflare.com:3478", "stun.cloudflare.com:53"}
 
 type State struct {
-	PrivateKey wire.Key         `json:"private_key"`
-	SignKey    wire.Key         `json:"sign_key"`
-	Cert       []byte           `json:"cert"`
-	Root       wire.Key         `json:"root"`
-	RootKey    *wire.Key        `json:"root_key,omitempty"`
-	Subnet     netip.Prefix     `json:"subnet"`
-	Port       uint16           `json:"port"`
-	Interface  string           `json:"interface"`
-	Bootstrap  []mesh.Bootstrap `json:"bootstrap"`
-	Advertise  []string         `json:"advertise"`
-	STUN       []string         `json:"stun"`
-	Hosts      bool             `json:"hosts"`
+	PrivateKey  wire.Key         `json:"private_key"`
+	SignKey     wire.Key         `json:"sign_key"`
+	Cert        []byte           `json:"cert"`
+	Root        wire.Key         `json:"root"`
+	RootKey     *wire.Key        `json:"root_key,omitempty"`
+	Subnet      netip.Prefix     `json:"subnet"`
+	Port        uint16           `json:"port"`
+	Interface   string           `json:"interface"`
+	Bootstrap   []mesh.Bootstrap `json:"bootstrap"`
+	Advertise   []string         `json:"advertise"`
+	STUN        []string         `json:"stun"`
+	Hosts       bool             `json:"hosts"`
+	NoDirectory bool             `json:"no_directory,omitempty"`
 }
 
 func (s State) Network() wire.Network { return wire.Network{Root: s.Root, Subnet: s.Subnet} }

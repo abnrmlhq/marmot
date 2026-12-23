@@ -79,6 +79,7 @@ func up(p paths) error {
 		Known:       p.loadPeers(),
 		Revocations: p.loadRevocations(),
 		Invites:     invites,
+		Directory:   directoryFor(st),
 		OnRevocations: func(list wire.Revocations) {
 			if err := p.saveRevocations(list); err != nil {
 				log.Printf("remember revocations: %v", err)

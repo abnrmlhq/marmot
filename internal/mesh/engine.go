@@ -51,6 +51,9 @@ type peer struct {
 	lastHello time.Time
 	applied   string
 	owns4     bool
+	lostAt    time.Time
+	nextSeek  time.Time
+	seekGap   time.Duration
 }
 
 type stunQuery struct {
@@ -107,6 +110,11 @@ type Engine struct {
 	pendingConf []string
 	dirty       bool
 	apply       func(string) error
+
+	offered      []netip.AddrPort
+	offeredAt    time.Time
+	offerTried   time.Time
+	offerFailing bool
 }
 
 func newEngine(cfg Config) *Engine {
@@ -200,6 +208,10 @@ func (e *Engine) start() {
 	e.loops.Add(2)
 	go e.runTicks()
 	go e.runResolver()
+	if e.cfg.Directory != nil {
+		e.loops.Add(1)
+		go e.runDirectory()
+	}
 }
 
 func (e *Engine) shutdown() {
@@ -804,6 +816,7 @@ func (e *Engine) networkChanged() {
 	e.lastSTUN = time.Time{}
 	e.stunSeen = map[netip.AddrPort]stunResult{}
 	e.observed = map[netip.AddrPort]*sighting{}
+	e.seekAfresh()
 	for _, p := range e.peers {
 		p.nextProbe = time.Time{}
 		p.backoff = 0

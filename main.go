@@ -34,6 +34,7 @@ const usage = `marmot: a private WireGuard mesh for your own devices
   marmot version                 print this build's version number
   marmot update [--check]        install the latest signed release (root)
   marmot autoupdate on|off       let this device install signed releases by itself (root)
+  marmot directory on|off        publish this device's sealed address to the public directory and look lost devices up there (root; default on)
   marmot uninstall               remove the service and binary (root)
 
 flags for init and join:
@@ -187,6 +188,11 @@ func dispatch(command string, args []string) error {
 			return errors.New("usage: marmot autoupdate on|off")
 		}
 		return autoUpdate(o.rest[0])
+	case "directory":
+		if len(o.rest) != 1 {
+			return errors.New("usage: marmot directory on|off")
+		}
+		return setDirectory(p, o.rest[0])
 	case "install":
 		return install()
 	case "uninstall":
@@ -477,6 +483,7 @@ func status(p paths, o options) error {
 		endpoints = append(endpoints, ep.String())
 	}
 	fmt.Printf("reachable at %s\n", strings.Join(endpoints, ", "))
+	fmt.Println(directoryLine(*s, time.Now()))
 	if !s.Owns4 {
 		fmt.Printf("IPv4 %s is also claimed by another device; use names, keys or IPv6 for this one\n", s.Addr4)
 	}

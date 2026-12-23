@@ -96,11 +96,12 @@ func (m *member) moveTo(host *netsim.Host) {
 }
 
 type setup struct {
-	known   []wire.Record
-	invites Invites
-	admin   bool
-	frugal  bool
-	roams   bool
+	known     []wire.Record
+	invites   Invites
+	admin     bool
+	frugal    bool
+	roams     bool
+	directory Directory
 }
 
 func at(m *member, addr string) Bootstrap { return Bootstrap{Key: m.Key(), Addr: addr} }
@@ -132,6 +133,7 @@ func (w *world) start(id identity, host *netsim.Host, s setup, bootstrap ...Boot
 		Known:      s.known,
 		Invites:    s.invites,
 		Frugal:     s.frugal,
+		Directory:  s.directory,
 		LocalAddrs: func() []netip.Addr { return []netip.Addr{*m.local.Load()} },
 		Timing:     DefaultTiming().Faster(20),
 		Logf:       func(format string, args ...any) { w.t.Logf(name+": "+format, args...) },
