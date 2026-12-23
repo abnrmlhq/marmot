@@ -878,7 +878,7 @@ func (e *Engine) pickRelay(target *peer) *peer {
 		if relay == target || !relay.best.IsValid() || relay.rec.Frugal() {
 			continue
 		}
-		if !target.rec.Reaches(relay.key) && !relay.rec.Reaches(target.key) {
+		if !relay.rec.Reaches(target.key) {
 			continue
 		}
 		rtt := relay.cands[relay.best].rtt
@@ -966,9 +966,11 @@ func (e *Engine) heardFrom(p *peer, from netip.AddrPort, now time.Time) {
 		if now.Sub(c.sentAt) >= e.t.Probe/4 {
 			e.ping(p, from, c, now)
 		}
-		if best := p.cands[p.best]; best != nil && p.best != from && now.Sub(best.sentAt) >= e.t.Probe/4 {
+		if best := p.cands[p.best]; best != nil && p.best != from {
 			e.doubt(p, best, now)
-			e.ping(p, p.best, best, now)
+			if now.Sub(best.sentAt) >= e.t.Probe/4 {
+				e.ping(p, p.best, best, now)
+			}
 		}
 	}
 	e.hint(p)
