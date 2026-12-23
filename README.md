@@ -122,15 +122,16 @@ What this does not protect against:
 - **Local users.** `marmot status` works for any local user (the control socket is world-accessible) and shows device names and addresses. Inviting and revoking need root.
 - **Review.** The control protocol is new and has had no independent review. WireGuard itself is the standard `wireguard-go`.
 
-The systemd unit drops every capability except CAP_NET_ADMIN and applies the usual hardening options. Those options parse under `systemd-analyze verify` but the unit has not been run.
+The systemd unit drops every capability except CAP_NET_ADMIN and applies the usual hardening options. The unit runs that way on two machines (Arch and Debian-family, both amd64).
 
 ## Limits
 
 - Only device-to-device traffic: no subnet routes or exit nodes.
-- **Linux** is the tested platform.
-- **macOS** compiles, with interface and resolver setup written for it, but has never been run and has no service installer.
-- **iOS** has an app in `ios/` (a SwiftUI app and a packet tunnel extension around the same Go core) that compiles but has not yet been signed or run on a device. See `ios/README.md`. No Windows or Android.
+- **Linux** on amd64 is the tested platform: two machines run it as a service, including self-update. The arm and arm64 builds have not been run.
+- **macOS** compiles and its tests pass there, with interface and resolver setup written for it, but the daemon has never been run on it and there is no service installer.
+- **iOS** has an app in `ios/` (a SwiftUI app and a packet tunnel extension around the same Go core) that you build and sign yourself; it is not on the App Store. It has run on one iPhone: joining by invite, direct paths on Wi-Fi and on mobile data, and being found again through the public directory after leaving Wi-Fi. See `ios/README.md` for what has not been tried. No Windows or Android.
 - Tunnel MTU is 1280 so relayed packets fit in ordinary paths.
+- A device that moves to a network where no other device can reach it is found again through the public directory in about a minute, not seconds.
 - The first packet to a device can wait up to 5 seconds if it is sent before a path exists, because WireGuard retries its handshake on that timer.
 
 ## Building and testing
