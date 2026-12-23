@@ -133,7 +133,11 @@ func (n *Node) status(transfers map[wire.Key]transfer) Status {
 		Admin:     e.cfg.RootKey != nil,
 		Revoked:   append([]wire.Key{}, e.revocations.Keys...),
 		Relayed:   e.relayed.Load(),
+		Directory: e.cfg.Directory != nil,
 		Peers:     []PeerStatus{},
+	}
+	if !e.offeredAt.IsZero() {
+		s.Offered = e.offeredAt.Unix()
 	}
 	for _, b := range e.cfg.Bootstrap {
 		s.Bootstrap = append(s.Bootstrap, b.Addr)

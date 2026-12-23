@@ -260,6 +260,7 @@ func start(p paths, secret string) error {
 		Cert:        cert,
 		RootKey:     st.RootKey,
 		Invites:     invites,
+		Directory:   directoryFor(st),
 		Frugal:      true,
 		Timing:      mesh.DefaultTiming().Frugal(),
 		Conn:        udp,

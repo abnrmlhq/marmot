@@ -26,6 +26,10 @@ type Timing struct {
 	LearnedTTL time.Duration
 	Resolve    time.Duration
 	Expiry     time.Duration
+	Publish    time.Duration
+	Republish  time.Duration
+	Seek       time.Duration
+	SeekMax    time.Duration
 }
 
 func DefaultTiming() Timing {
@@ -41,6 +45,10 @@ func DefaultTiming() Timing {
 		LearnedTTL: time.Minute,
 		Resolve:    5 * time.Minute,
 		Expiry:     30 * 24 * time.Hour,
+		Publish:    20 * time.Second,
+		Republish:  45 * time.Minute,
+		Seek:       20 * time.Second,
+		SeekMax:    5 * time.Minute,
 	}
 }
 
@@ -63,6 +71,10 @@ func (t Timing) Faster(factor int) Timing {
 	t.STUN /= f
 	t.Refresh /= f
 	t.LearnedTTL /= f
+	t.Publish /= f
+	t.Republish /= f
+	t.Seek /= f
+	t.SeekMax /= f
 	return t
 }
 
@@ -87,6 +99,7 @@ type Config struct {
 	Known         []wire.Record
 	Revocations   wire.Revocations
 	Invites       Invites
+	Directory     Directory
 	Frugal        bool
 	Timing        Timing
 	Logf          func(format string, args ...any)
@@ -125,6 +138,8 @@ type Status struct {
 	Admin     bool             `json:"admin"`
 	Revoked   []wire.Key       `json:"revoked"`
 	Relayed   uint64           `json:"relayed_packets"`
+	Directory bool             `json:"directory"`
+	Offered   int64            `json:"directory_published"`
 	Peers     []PeerStatus     `json:"peers"`
 }
 

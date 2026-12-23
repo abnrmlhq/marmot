@@ -76,9 +76,21 @@ The iOS app is not covered: it is updated by reinstalling it.
 - While a pair has no direct path, their WireGuard packets are wrapped and sent through any device that reaches both. The relay sees only ciphertext. The pair moves to a direct path as soon as one works and falls back if it stops; the WireGuard session carries on across the change.
 - Two devices behind symmetric NATs (some mobile and corporate networks) stay relayed.
 
+## Finding a device that moved
+
+Gossip only travels between devices that already have a path. When every path to a device is lost, for example a phone leaves home Wi-Fi and none of your devices has a public address, neither side can tell the other where it now is. For that case each device also publishes its record to the BitTorrent DHT, a public key-value network with no operator, and looks lost devices up there.
+
+- **What is published.** The device's signed record (name, addresses, device keys), encrypted with a key derived from the network's root key, about once every 45 minutes and when its addresses change. It is stored as a signed mutable item (BEP 44) under the device's signing key and a per-device salt.
+- **What is looked up.** Only devices this one has no path to, starting a few seconds after the path is lost and thinning out to once every 5 minutes. A newer record found there is checked like any other (root certificate, device signature) and its addresses are probed, which opens this side's NAT towards them.
+- **What outsiders learn.** DHT nodes see the publishing device's IP address, its signing public key, and ciphertext. They cannot read the addresses or forge an entry. Anyone who has been a member of the network can decrypt entries, including a device you later revoked, so a revoked device can still learn where the others are (it cannot connect to them).
+- **What it cannot do.** It replaces neither STUN nor a relay. A device behind a symmetric NAT publishes an address that does not work for other destinations; such a pair still needs a device both can reach, unless they can use IPv6.
+- **Turning it off.** `sudo marmot directory off`, then restart. `marmot status` shows whether it is on and when this device last published.
+
+Bootstrap nodes are `router.bittorrent.com`, `dht.transmissionbt.com`, `router.utorrent.com` and `dht.libtorrent.org`. marmot is a read-only participant: it stores nothing for others.
+
 ## What you need
 
-- **One reachable device to join through.** STUN tells a device its public address; it cannot introduce two devices that have never talked. A new device joins by contacting the addresses in the invite, so either it is on the same LAN as the inviting device, or the inviting device has a public address or a forwarded UDP port. For a forwarded port, say so: `sudo marmot invite laptop --advertise my.home.example:41820`. The inviting device must be an admin and must be running. After joining, devices remember each other and reconnect on their own.
+- **One reachable device to join through.** STUN tells a device its public address; it cannot introduce two devices that have never talked. A new device joins by contacting the addresses in the invite, so either it is on the same LAN as the inviting device, or the inviting device has a public address or a forwarded UDP port. For a forwarded port, say so: `sudo marmot invite laptop --advertise my.home.example:41820`. The inviting device must be an admin and must be running. After joining, devices remember each other and reconnect on their own, and find each other through the public directory when they have moved.
 - **A relay when two devices cannot connect directly.** Any device that both can reach serves; a device with a public address or forwarded port always qualifies.
 - **UDP 41820 allowed in** on devices with a host firewall, if you want others to reach them first.
 - Linux with `/dev/net/tun`. The daemon runs as root (or with CAP_NET_ADMIN).
@@ -129,6 +141,7 @@ go test ./...              # includes a simulated internet with cone and symmetr
 ./hack/smoke.sh ./marmot   # runs two real daemons with real tunnel devices in a user namespace; no root needed
 ./hack/build.sh            # cross-builds into dist/
 MARMOT_LIVE_STUN="stun.cloudflare.com:3478" go test -run Live ./internal/stun
+MARMOT_LIVE_DHT=1 go test -run Live ./internal/dht   # publishes a throwaway entry to the public DHT and reads it back
 ```
 
 `spec/Marmot.tla` is a TLA+ model of how records and revocations spread (not of probing, NAT traversal, relaying or joining). With `tla2tools.jar` in `spec/tools/`:
